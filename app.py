@@ -15,30 +15,37 @@ import queue
 import struct
 import logging
 
-# Configure logging
+# Add current directory to path first
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# Import config and initialize
+from config import Config
+Config.init_directories()
+
+# Configure logging with Config
 logging.basicConfig(
-    level=logging.INFO,
+    level=getattr(logging, Config.LOG_LEVEL),
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     handlers=[
-        logging.FileHandler('/opt/ai-sdr/logs/app.log'),
+        logging.FileHandler(Config.get_log_file('app')),
         logging.StreamHandler()
     ]
 )
 logger = logging.getLogger(__name__)
-
-# Add current directory to path
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+logger.info("Configuration loaded and logging initialized")
 
 from sdr_controller import SDRController, FREQUENCY_PRESETS
 from ai_processor import AIProcessor
+from station_finder import StationFinder
 
 app = Flask(__name__)
 CORS(app)
 logger.info("Flask application initialized")
 
-# Initialize SDR controller
+# Initialize controllers
 sdr = SDRController()
-ai = AIProcessor(sdr)
+ai_processor = AIProcessor()
+station_finder = StationFinder(api_key=Config.OPENAI_API_KEY or Config.ANTHROPIC_API_KEY)
 
 # Background thread for continuous signal monitoring
 monitoring_thread = None
@@ -166,7 +173,7 @@ def process_command():
     command = data.get('command', '')
     
     logger.info(f"Processing command: {command}")
-    success, message, action_data = ai.process_command(command)
+    success, message, action_data = ai_processor.process_command(command)
     if success:
         logger.info(f"Command processed successfully: {message}")
     else:
@@ -176,6 +183,33 @@ def process_command():
         'message': message,
         'action': action_data
     })
+
+@app.route('/api/find_stations', methods=['POST'])
+def find_stations():
+    """Find local radio stations by location"""
+    data = request.json
+    location = data.get('location', '')
+    zip_code = data.get('zip', '')
+    
+    logger.info(f"Finding stations for location: {location or zip_code}")
+    
+    try:
+        if zip_code:
+            stations = station_finder.find_by_zip(zip_code)
+        elif location:
+            stations = station_finder.find_by_location(location)
+        else:
+            return jsonify({'success': False, 'error': 'Please provide location or ZIP code'})
+        
+        logger.info(f"Found {len(stations)} stations")
+        return jsonify({
+            'success': True,
+            'stations': stations,
+            'count': len(stations)
+        })
+    except Exception as e:
+        logger.error(f"Error finding stations: {e}")
+        return jsonify({'success': False, 'error': str(e)})
 
 @app.route('/api/presets')
 def get_presets():
@@ -342,10 +376,6 @@ def internal_error(error):
     return jsonify({'error': 'Internal server error'}), 500
 
 if __name__ == '__main__':
-    # Create directories
-    os.makedirs('/opt/ai-sdr/recordings', exist_ok=True)
-    os.makedirs('/opt/ai-sdr/logs', exist_ok=True)
-    
     logger.info("Starting AI-SDR application")
     
     # Try to connect to SDR on startup
@@ -362,5 +392,5 @@ if __name__ == '__main__':
         print(f"SDR not connected: {message}")
     
     # Run Flask app
-    logger.info("Starting Flask server on port 5000")
-    app.run(host='0.0.0.0', port=5000, debug=False)
+    logger.info(f"Starting Flask server on {Config.FLASK_HOST}:{Config.FLASK_PORT}")
+    app.run(host=Config.FLASK_HOST, port=Config.FLASK_PORT, debug=Config.DEBUG)

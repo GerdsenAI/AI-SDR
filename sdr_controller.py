@@ -1,31 +1,29 @@
 #!/usr/bin/env python3
 """
-SDR Controller Module - Handles RTL-SDR hardware control
+RTL-SDR Controller Module
 """
-import asyncio
+import logging
 import numpy as np
 from rtlsdr import RtlSdr
-import threading
-import json
-from datetime import datetime
+import time
 import os
-import logging
+import threading
+from datetime import datetime
+from config import Config
 
 # Configure logging
 logger = logging.getLogger(__name__)
 
 class SDRController:
     def __init__(self):
+        """Initialize SDR controller"""
         self.sdr = None
-        self.is_running = False
-        self.current_frequency = 100.0e6  # Default 100 MHz
-        self.sample_rate = 2.048e6  # 2.048 MHz
-        self.gain = 'auto'
-        self.recordings = []
-        self.recording_thread = None
-        self.signal_strength = 0
-        self.lock = threading.Lock()
-        logger.info("SDRController initialized")
+        self.is_connected = False
+        self.current_frequency = Config.DEFAULT_FREQUENCY
+        self.sample_rate = Config.DEFAULT_SAMPLE_RATE * 1e6
+        self.gain = Config.DEFAULT_GAIN
+        Config.init_directories()
+        logger.info("SDR Controller initialized with config")
         
     def initialize(self):
         """Initialize RTL-SDR device"""
@@ -114,10 +112,8 @@ class SDRController:
             return False, "Recording already in progress"
         
         if not filename:
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            filename = f"/opt/ai-sdr/recordings/recording_{timestamp}.iq"
+            filename = Config.get_recording_file()
         
-        os.makedirs("/opt/ai-sdr/recordings", exist_ok=True)
         logger.info(f"Starting recording: {duration}s to {filename}")
         
         def record():
