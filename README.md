@@ -19,6 +19,12 @@ An intelligent software-defined radio (SDR) controller with natural language pro
 - **Recording Capabilities**: Capture and save SDR signals
 
 ### Specialized Features
+- **AI Station Finder**: Automatically discover local radio stations by ZIP code
+  - FM/AM broadcast stations
+  - Emergency services (police, fire, EMS)
+  - Aviation frequencies (tower, ATIS, approach)
+  - NOAA weather radio channels
+  - Location-aware frequency recommendations
 - **Police Scanner Mode**: Pre-configured for Lafayette emergency frequencies
   - Police dispatch channels
   - Fire department frequencies
@@ -26,6 +32,7 @@ An intelligent software-defined radio (SDR) controller with natural language pro
   - NOAA weather radio
 - **AI-Powered Command Processing**: Intelligent parsing of user commands
 - **Multi-threaded Operation**: Non-blocking signal processing and streaming
+- **Environment-Based Configuration**: Easy setup with `.env` files
 
 ## 📋 Requirements
 
@@ -70,7 +77,35 @@ cd AD-SDR
 pip install -r requirements.txt
 ```
 
-### 4. Test Your RTL-SDR Device
+### 4. Configure the Application
+Copy the example environment file and customize for your system:
+```bash
+cp .env.example .env
+```
+
+Edit `.env` to configure:
+- **Base Directory**: Where logs and recordings are stored (default: `/opt/ai-sdr`)
+- **Network Settings**: Flask host/port, streaming IP and port
+- **SDR Hardware**: Default frequency, sample rate, gain settings
+- **Location**: Default ZIP code for AI station finder
+- **API Keys**: OpenAI or Anthropic API keys for enhanced AI features
+- **Feature Flags**: Enable/disable AI station finder, recording, streaming
+
+Example `.env`:
+```bash
+# Application Settings
+BASE_DIR=/opt/ai-sdr
+FLASK_HOST=0.0.0.0
+FLASK_PORT=5000
+
+# Your location for station finder
+DEFAULT_ZIP_CODE=70508
+
+# Optional: AI API keys for enhanced station finding
+OPENAI_API_KEY=your_key_here
+```
+
+### 5. Test Your RTL-SDR Device
 ```bash
 rtl_test
 ```
