@@ -5,6 +5,11 @@ __pycache__/
 *.so
 .Python
 
+# Environment Variables
+.env
+.env.local
+.env.*.local
+
 # Virtual Environment
 venv/
 env/
