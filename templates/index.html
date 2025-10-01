@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-SDR Control Center</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .status-bar {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+        }
+        
+        .status-item {
+            text-align: center;
+            padding: 10px;
+        }
+        
+        .status-label {
+            font-size: 0.9em;
+            opacity: 0.8;
+        }
+        
+        .status-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+        
+        .control-panel {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .control-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        
+        input, select, button {
+            width: 100%;
+            padding: 10px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        
+        input, select {
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+        }
+        
+        button {
+            background: #4CAF50;
+            color: white;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: background 0.3s;
+        }
+        
+        button:hover {
+            background: #45a049;
+        }
+        
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+        }
+        
+        .preset-buttons {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .preset-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        .preset-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+        
+        .command-input {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .command-input input {
+            flex: 1;
+        }
+        
+        .command-input button {
+            width: auto;
+            padding: 10px 20px;
+        }
+        
+        .signal-meter {
+            height: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+        
+        .signal-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #4CAF50, #8BC34A, #FFEB3B, #FF9800, #F44336);
+            transition: width 0.3s;
+            width: 0%;
+        }
+        
+        .recordings {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 20px;
+        }
+        
+        .recording-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .recording-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px;
+            margin-bottom: 5px;
+            border-radius: 5px;
+        }
+        
+        .alert {
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        
+        .alert.success {
+            background: rgba(76, 175, 80, 0.3);
+            border: 1px solid #4CAF50;
+        }
+        
+        .alert.error {
+            background: rgba(244, 67, 54, 0.3);
+            border: 1px solid #F44336;
+        }
+        
+        .connected { color: #4CAF50; }
+        .disconnected { color: #F44336; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎛️ AI-SDR Control Center</h1>
+            <p>RTL-SDR Software Defined Radio with AI Control</p>
+        </header>
+        
+        <div id="alert" class="alert"></div>
+        
+        <div class="status-bar">
+            <div class="status-item">
+                <div class="status-label">Status</div>
+                <div class="status-value" id="connection-status">
+                    <span class="disconnected">Disconnected</span>
+                </div>
+            </div>
+            <div class="status-item">
+                <div class="status-label">Frequency</div>
+                <div class="status-value" id="current-freq">-- MHz</div>
+            </div>
+            <div class="status-item">
+                <div class="status-label">Signal Strength</div>
+                <div class="status-value" id="signal-strength">-- dBm</div>
+            </div>
+            <div class="status-item">
+                <div class="status-label">Gain</div>
+                <div class="status-value" id="current-gain">--</div>
+            </div>
+        </div>
+        
+        <div class="signal-meter">
+            <div class="signal-bar" id="signal-bar"></div>
+        </div>
+        
+        <div class="control-panel">
+            <h2>Audio Streaming</h2>
+            <div class="control-group">
+                <button id="audio-btn" onclick="toggleAudio()" style="background: #2196F3; font-size: 1.2em;">
+                    🔊 Listen Live
+                </button>
+                <audio id="audio-player" style="width: 100%; margin-top: 15px; display: none;" controls>
+                    <source src="/api/audio/stream" type="audio/wav">
+                </audio>
+                <div id="audio-status" style="text-align: center; margin-top: 10px; font-size: 0.9em; opacity: 0.8;"></div>
+            </div>
+        </div>
+
+        <div class="control-panel">
+            <h2>Natural Language Control</h2>
+            <div class="command-input">
+                <input type="text" id="command-input" placeholder='Try: "Tune to 100.5 FM" or "Scan from 88 to 108"'>
+                <button onclick="sendCommand()">Send</button>
+            </div>
+        </div>
+        
+        <div class="control-panel">
+            <h2>Manual Controls</h2>
+            
+            <div class="control-group">
+                <label>Connection</label>
+                <button id="connect-btn" onclick="toggleConnection()">Connect SDR</button>
+            </div>
+            
+            <div class="control-group">
+                <label>Frequency (MHz)</label>
+                <input type="number" id="frequency" min="24" max="1766" step="0.1" value="100.0">
+                <button onclick="setFrequency()">Set Frequency</button>
+            </div>
+            
+            <div class="control-group">
+                <label>Gain</label>
+                <select id="gain">
+                    <option value="auto">Auto</option>
+                    <option value="0">0 dB</option>
+                    <option value="10">10 dB</option>
+                    <option value="20">20 dB</option>
+                    <option value="30">30 dB</option>
+                    <option value="40">40 dB</option>
+                    <option value="49.6">49.6 dB (Max)</option>
+                </select>
+                <button onclick="setGain()">Set Gain</button>
+            </div>
+            
+            <div class="control-group">
+                <label>Quick Presets</label>
+                <div class="preset-buttons">
+                    <button class="preset-btn" onclick="tunePreset('fm_radio')">FM Radio</button>
+                    <button class="preset-btn" onclick="tunePreset('air_band')">Aircraft</button>
+                    <button class="preset-btn" onclick="tunePreset('noaa_weather')">Weather</button>
+                    <button class="preset-btn" onclick="tunePreset('marine_vhf')">Marine</button>
+                    <button class="preset-btn" onclick="tunePreset('ism_433')">433 MHz</button>
+                    <button class="preset-btn" onclick="tunePreset('ads_b')">ADS-B</button>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <label>Recording</label>
+                <input type="number" id="record-duration" min="1" max="60" value="10" placeholder="Duration (seconds)">
+                <button onclick="startRecording()">Start Recording</button>
+            </div>
+            
+            <div class="control-group">
+                <label>Frequency Scan</label>
+                <div style="display: flex; gap: 10px;">
+                    <input type="number" id="scan-start" placeholder="Start MHz" value="88">
+                    <input type="number" id="scan-end" placeholder="End MHz" value="108">
+                </div>
+                <button onclick="scanFrequencies()">Scan Range</button>
+            </div>
+        </div>
+        
+        <div class="recordings">
+            <h2>Recordings</h2>
+            <div class="recording-list" id="recording-list">
+                <p>No recordings yet</p>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let isConnected = false;
+        let statusInterval = null;
+        let isAudioPlaying = false;
+        
+        function showAlert(message, type) {
+            const alert = document.getElementById('alert');
+            alert.textContent = message;
+            alert.className = `alert ${type}`;
+            alert.style.display = 'block';
+            setTimeout(() => {
+                alert.style.display = 'none';
+            }, 5000);
+        }
+        
+        async function toggleConnection() {
+            const btn = document.getElementById('connect-btn');
+            
+            if (!isConnected) {
+                const response = await fetch('/api/connect', { method: 'POST' });
+                const data = await response.json();
+                
+                if (data.success) {
+                    isConnected = true;
+                    btn.textContent = 'Disconnect SDR';
+                    document.getElementById('connection-status').innerHTML = '<span class="connected">Connected</span>';
+                    startStatusUpdates();
+                    showAlert('SDR connected successfully', 'success');
+                } else {
+                    showAlert(data.message, 'error');
+                }
+            } else {
+                await fetch('/api/disconnect', { method: 'POST' });
+                isConnected = false;
+                btn.textContent = 'Connect SDR';
+                document.getElementById('connection-status').innerHTML = '<span class="disconnected">Disconnected</span>';
+                stopStatusUpdates();
+                showAlert('SDR disconnected', 'success');
+            }
+        }
+        
+        function startStatusUpdates() {
+            updateStatus();
+            statusInterval = setInterval(updateStatus, 1000);
+        }
+        
+        function stopStatusUpdates() {
+            if (statusInterval) {
+                clearInterval(statusInterval);
+                statusInterval = null;
+            }
+        }
+        
+        async function updateStatus() {
+            try {
+                const response = await fetch('/api/status');
+                const status = await response.json();
+
+                document.getElementById('current-freq').textContent = status.frequency_mhz.toFixed(3) + ' MHz';
+                document.getElementById('current-gain').textContent = status.gain;
+                document.getElementById('signal-strength').textContent = status.signal_strength.toFixed(1) + ' dBm';
+
+                // Update signal bar
+                const signalBar = document.getElementById('signal-bar');
+                const strength = status.signal_strength;
+                const percentage = Math.max(0, Math.min(100, (strength + 100) * 2));
+                signalBar.style.width = percentage + '%';
+
+                if (status.recording) {
+                    document.getElementById('connection-status').innerHTML = '<span class="connected">Recording...</span>';
+                } else if (status.connected) {
+                    document.getElementById('connection-status').innerHTML = '<span class="connected">Connected</span>';
+                } else if (isAudioPlaying) {
+                    document.getElementById('connection-status').innerHTML = '<span class="connected">Audio Streaming</span>';
+                } else {
+                    document.getElementById('connection-status').innerHTML = '<span class="disconnected">Ready</span>';
+                }
+            } catch (error) {
+                console.error('Status update error:', error);
+            }
+        }
+        
+        async function setFrequency() {
+            const freq = parseFloat(document.getElementById('frequency').value);
+            const response = await fetch('/api/frequency', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ frequency: freq })
+            });
+            const data = await response.json();
+            showAlert(data.message, data.success ? 'success' : 'error');
+        }
+        
+        async function setGain() {
+            const gain = document.getElementById('gain').value;
+            const response = await fetch('/api/gain', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ gain: gain === 'auto' ? 'auto' : parseFloat(gain) })
+            });
+            const data = await response.json();
+            showAlert(data.message, data.success ? 'success' : 'error');
+        }
+        
+        async function tunePreset(preset) {
+            const response = await fetch('/api/command', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ command: preset.replace('_', ' ') })
+            });
+            const data = await response.json();
+            showAlert(data.message, data.success ? 'success' : 'error');
+        }
+        
+        async function startRecording() {
+            const duration = parseInt(document.getElementById('record-duration').value);
+            const response = await fetch('/api/record', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ duration: duration })
+            });
+            const data = await response.json();
+            showAlert(data.message, data.success ? 'success' : 'error');
+            
+            if (data.success) {
+                setTimeout(loadRecordings, (duration + 1) * 1000);
+            }
+        }
+        
+        async function scanFrequencies() {
+            const start = parseFloat(document.getElementById('scan-start').value);
+            const end = parseFloat(document.getElementById('scan-end').value);
+            
+            showAlert('Scanning frequencies...', 'success');
+            
+            const response = await fetch('/api/scan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ start: start, end: end })
+            });
+            const data = await response.json();
+            
+            if (data.success && data.results) {
+                const strongest = data.results.sort((a, b) => b.strength - a.strength).slice(0, 5);
+                let message = 'Top signals: ';
+                strongest.forEach(sig => {
+                    message += `${sig.frequency.toFixed(1)}MHz (${sig.strength.toFixed(1)}dBm), `;
+                });
+                showAlert(message.slice(0, -2), 'success');
+            }
+        }
+        
+        async function sendCommand() {
+            const command = document.getElementById('command-input').value;
+            if (!command) return;
+            
+            const response = await fetch('/api/command', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ command: command })
+            });
+            const data = await response.json();
+            showAlert(data.message, data.success ? 'success' : 'error');
+            
+            if (data.success) {
+                document.getElementById('command-input').value = '';
+            }
+        }
+        
+        async function loadRecordings() {
+            const response = await fetch('/api/recordings');
+            const recordings = await response.json();
+            
+            const list = document.getElementById('recording-list');
+            if (recordings.length > 0) {
+                list.innerHTML = recordings.map(rec => `
+                    <div class="recording-item">
+                        ${rec.frequency} MHz - ${rec.duration}s - ${new Date(rec.timestamp).toLocaleString()}
+                    </div>
+                `).join('');
+            }
+        }
+        
+        async function toggleAudio() {
+            const btn = document.getElementById('audio-btn');
+            const player = document.getElementById('audio-player');
+            const status = document.getElementById('audio-status');
+
+            if (!isAudioPlaying) {
+                // Start audio
+                const response = await fetch('/api/audio/start', { method: 'POST' });
+                const data = await response.json();
+
+                if (data.success) {
+                    isAudioPlaying = true;
+                    btn.textContent = '🔇 Stop Audio';
+                    btn.style.background = '#F44336';
+                    player.style.display = 'block';
+                    player.load();
+                    player.play();
+                    status.textContent = '🔴 LIVE - Streaming Audio';
+                    showAlert('Audio streaming started', 'success');
+                } else {
+                    showAlert(data.message, 'error');
+                }
+            } else {
+                // Stop audio
+                player.pause();
+                const response = await fetch('/api/audio/stop', { method: 'POST' });
+                const data = await response.json();
+
+                isAudioPlaying = false;
+                btn.textContent = '🔊 Listen Live';
+                btn.style.background = '#2196F3';
+                player.style.display = 'none';
+                status.textContent = '';
+                showAlert('Audio streaming stopped', 'success');
+            }
+        }
+
+        // Enter key support for command input
+        document.getElementById('command-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendCommand();
+            }
+        });
+        
+        // Check initial status
+        fetch('/api/status').then(response => response.json()).then(status => {
+            if (status.connected) {
+                isConnected = true;
+                document.getElementById('connect-btn').textContent = 'Disconnect SDR';
+                document.getElementById('connection-status').innerHTML = '<span class="connected">Connected</span>';
+                startStatusUpdates();
+            } else {
+                document.getElementById('connection-status').innerHTML = '<span class="disconnected">Ready</span>';
+                startStatusUpdates();
+            }
+        });
+        
+        // Load recordings on page load
+        loadRecordings();
+    </script>
+</body>
+</html>
