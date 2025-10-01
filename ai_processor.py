@@ -5,11 +5,16 @@ AI Processor Module - Handles natural language command processing
 import re
 import json
 from typing import Dict, Any, Tuple
+import logging
+
+# Configure logging
+logger = logging.getLogger(__name__)
 
 class AIProcessor:
     def __init__(self, sdr_controller):
         self.sdr = sdr_controller
         self.command_patterns = self._build_patterns()
+        logger.info("AIProcessor initialized")
         
     def _build_patterns(self):
         """Build regex patterns for common commands"""
@@ -60,6 +65,7 @@ class AIProcessor:
     def process_command(self, command: str) -> Tuple[bool, str, Dict[str, Any]]:
         """Process natural language command and return action"""
         command = command.lower().strip()
+        logger.info(f"Processing command: '{command}'")
         
         # Check tune frequency commands
         for pattern in self.command_patterns['tune_frequency']:

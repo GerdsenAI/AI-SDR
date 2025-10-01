@@ -6,6 +6,19 @@ import subprocess
 import sys
 import signal
 import time
+import logging
+import os
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler('/opt/ai-sdr/logs/scanner.log'),
+        logging.StreamHandler()
+    ]
+)
+logger = logging.getLogger(__name__)
 
 # Lafayette emergency frequencies
 FREQUENCIES = {
@@ -31,11 +44,14 @@ def scan_and_play(preset='scott'):
     if preset in FREQUENCIES:
         freq = FREQUENCIES[preset]['freq']
         name = FREQUENCIES[preset]['name']
+        logger.info(f"Starting scanner on preset '{preset}': {name} ({freq} MHz)")
     else:
         try:
             freq = float(preset)
             name = f"{freq} MHz"
+            logger.info(f"Starting scanner on custom frequency: {freq} MHz")
         except:
+            logger.error(f"Unknown preset: {preset}")
             print(f"Unknown preset: {preset}")
             print("Available presets:", ', '.join(FREQUENCIES.keys()))
             return
@@ -97,26 +113,33 @@ def scan_and_play(preset='scott'):
     
     try:
         # Create pipes
+        logger.info(f"Starting rtl_fm with command: {' '.join(rtl_cmd)}")
         rtl_process = subprocess.Popen(rtl_cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        logger.info(f"Starting aplay with command: {' '.join(aplay_cmd)}")
         aplay_process = subprocess.Popen(aplay_cmd, stdin=rtl_process.stdout, stderr=subprocess.DEVNULL)
         
+        logger.info("Audio streaming active")
         # Wait for processes
         rtl_process.stdout.close()
         aplay_process.communicate()
         
     except KeyboardInterrupt:
+        logger.info("Scanner stopped by user")
         print("\nStopping...")
     except Exception as e:
+        logger.error(f"Scanner error: {e}")
         print(f"Error: {e}")
     finally:
         # Clean up
         try:
             rtl_process.terminate()
             aplay_process.terminate()
-        except:
-            pass
+            logger.info("Scanner processes terminated")
+        except Exception as e:
+            logger.error(f"Error terminating processes: {e}")
         
         # Restart AI-SDR service
+        logger.info("Restarting AI-SDR service")
         print("\nRestarting AI-SDR service...")
         subprocess.run(['sudo', 'systemctl', 'start', 'ai-sdr.service'], 
                        capture_output=True)

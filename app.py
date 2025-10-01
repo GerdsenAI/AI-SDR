@@ -13,6 +13,18 @@ import time
 import subprocess
 import queue
 import struct
+import logging
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler('/opt/ai-sdr/logs/app.log'),
+        logging.StreamHandler()
+    ]
+)
+logger = logging.getLogger(__name__)
 
 # Add current directory to path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -22,6 +34,7 @@ from ai_processor import AIProcessor
 
 app = Flask(__name__)
 CORS(app)
+logger.info("Flask application initialized")
 
 # Initialize SDR controller
 sdr = SDRController()
@@ -40,12 +53,13 @@ audio_thread = None
 def monitor_signal():
     """Background thread to monitor signal strength"""
     global monitoring_active
+    logger.info("Signal monitoring thread started")
     while monitoring_active:
         try:
             strength = sdr.get_signal_strength()
             time.sleep(0.5)
-        except:
-            pass
+        except Exception as e:
+            logger.error(f"Error monitoring signal: {e}")
 
 @app.route('/')
 def index():
@@ -69,7 +83,13 @@ def get_device_info():
 @app.route('/api/connect', methods=['POST'])
 def connect_sdr():
     """Connect to SDR device"""
+    logger.info("Attempting to connect to SDR device")
     success, message = sdr.initialize()
+    
+    if success:
+        logger.info(f"SDR connected successfully: {message}")
+    else:
+        logger.error(f"SDR connection failed: {message}")
     
     # Start monitoring thread
     global monitoring_active, monitoring_thread
@@ -78,15 +98,18 @@ def connect_sdr():
         monitoring_thread = threading.Thread(target=monitor_signal)
         monitoring_thread.daemon = True
         monitoring_thread.start()
+        logger.info("Signal monitoring started")
     
     return jsonify({'success': success, 'message': message})
 
 @app.route('/api/disconnect', methods=['POST'])
 def disconnect_sdr():
     """Disconnect SDR device"""
+    logger.info("Disconnecting SDR device")
     global monitoring_active
     monitoring_active = False
     sdr.close()
+    logger.info("SDR device disconnected")
     return jsonify({'success': True, 'message': 'SDR disconnected'})
 
 @app.route('/api/frequency', methods=['POST'])
@@ -94,7 +117,12 @@ def set_frequency():
     """Set SDR frequency"""
     data = request.json
     freq_mhz = data.get('frequency', 100)
+    logger.info(f"Setting frequency to {freq_mhz} MHz")
     success, message = sdr.set_frequency(freq_mhz)
+    if success:
+        logger.info(f"Frequency set successfully: {message}")
+    else:
+        logger.error(f"Failed to set frequency: {message}")
     return jsonify({'success': success, 'message': message})
 
 @app.route('/api/gain', methods=['POST'])
@@ -113,7 +141,9 @@ def scan_frequencies():
     end = data.get('end', 108)
     step = data.get('step', 0.1)
     
+    logger.info(f"Starting frequency scan from {start} to {end} MHz with step {step}")
     results = sdr.scan_frequencies(start, end, step)
+    logger.info(f"Scan complete, found {len(results)} frequency points")
     return jsonify({'success': True, 'results': results})
 
 @app.route('/api/record', methods=['POST'])
@@ -135,7 +165,12 @@ def process_command():
     data = request.json
     command = data.get('command', '')
     
+    logger.info(f"Processing command: {command}")
     success, message, action_data = ai.process_command(command)
+    if success:
+        logger.info(f"Command processed successfully: {message}")
+    else:
+        logger.warning(f"Command processing failed: {message}")
     return jsonify({
         'success': success,
         'message': message,
@@ -307,19 +342,25 @@ def internal_error(error):
     return jsonify({'error': 'Internal server error'}), 500
 
 if __name__ == '__main__':
-    # Create recordings directory
+    # Create directories
     os.makedirs('/opt/ai-sdr/recordings', exist_ok=True)
+    os.makedirs('/opt/ai-sdr/logs', exist_ok=True)
+    
+    logger.info("Starting AI-SDR application")
     
     # Try to connect to SDR on startup
     success, message = sdr.initialize()
     if success:
+        logger.info(f"SDR connected: {message}")
         print(f"SDR connected: {message}")
         monitoring_active = True
         monitoring_thread = threading.Thread(target=monitor_signal)
         monitoring_thread.daemon = True
         monitoring_thread.start()
     else:
+        logger.warning(f"SDR not connected: {message}")
         print(f"SDR not connected: {message}")
     
     # Run Flask app
+    logger.info("Starting Flask server on port 5000")
     app.run(host='0.0.0.0', port=5000, debug=False)

@@ -10,6 +10,19 @@ import queue
 import time
 import signal
 import sys
+import logging
+import os
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler('/opt/ai-sdr/logs/stream_server.log'),
+        logging.StreamHandler()
+    ]
+)
+logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 audio_queue = queue.Queue(maxsize=100)
@@ -115,13 +128,16 @@ def rtl_fm_stream(frequency):
     global rtl_process, streaming
     
     freq_hz = int(frequency * 1000000)
+    logger.info(f"Starting audio stream for {frequency} MHz")
     
     # Stop any existing stream
     if rtl_process:
+        logger.info("Stopping existing stream")
         rtl_process.terminate()
         time.sleep(1)
     
     # Stop AI-SDR service
+    logger.info("Stopping AI-SDR service")
     subprocess.run(['sudo', 'systemctl', 'stop', 'ai-sdr.service'], 
                    capture_output=True)
     
@@ -198,6 +214,11 @@ def signal_handler(sig, frame):
 if __name__ == '__main__':
     signal.signal(signal.SIGINT, signal_handler)
     
+    # Create logs directory
+    os.makedirs('/opt/ai-sdr/logs', exist_ok=True)
+    
+    logger.info("Starting Police Scanner Web Audio Streamer")
+    
     # Start initial stream
     threading.Thread(target=rtl_fm_stream, 
                     args=(STATIONS[current_station]['freq'],),
@@ -210,4 +231,5 @@ if __name__ == '__main__':
     print("Press Ctrl+C to stop")
     print("=" * 50)
     
+    logger.info("Starting Flask server on port 8000")
     app.run(host='0.0.0.0', port=8000, debug=False)

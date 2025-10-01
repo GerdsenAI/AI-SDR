@@ -9,6 +9,10 @@ import threading
 import json
 from datetime import datetime
 import os
+import logging
+
+# Configure logging
+logger = logging.getLogger(__name__)
 
 class SDRController:
     def __init__(self):
@@ -21,23 +25,29 @@ class SDRController:
         self.recording_thread = None
         self.signal_strength = 0
         self.lock = threading.Lock()
+        logger.info("SDRController initialized")
         
     def initialize(self):
         """Initialize RTL-SDR device"""
         try:
+            logger.info("Initializing RTL-SDR device")
             self.sdr = RtlSdr()
             self.sdr.sample_rate = self.sample_rate
             self.sdr.center_freq = self.current_frequency
             self.sdr.gain = self.gain
+            logger.info(f"SDR initialized: freq={self.current_frequency/1e6:.3f}MHz, rate={self.sample_rate/1e6:.3f}MHz")
             return True, "SDR initialized successfully"
         except Exception as e:
+            logger.error(f"Failed to initialize SDR: {e}")
             return False, f"Failed to initialize SDR: {str(e)}"
     
     def close(self):
         """Close SDR device"""
         if self.sdr:
+            logger.info("Closing SDR device")
             self.sdr.close()
             self.sdr = None
+            logger.info("SDR device closed")
     
     def set_frequency(self, freq_mhz):
         """Set frequency in MHz"""
@@ -47,8 +57,10 @@ class SDRController:
                 if self.sdr:
                     self.sdr.center_freq = freq_hz
                     self.current_frequency = freq_hz
+                    logger.info(f"Frequency set to {freq_mhz} MHz")
             return True, f"Frequency set to {freq_mhz} MHz"
         except Exception as e:
+            logger.error(f"Failed to set frequency to {freq_mhz} MHz: {e}")
             return False, f"Failed to set frequency: {str(e)}"
     
     def set_gain(self, gain_value):
@@ -80,6 +92,7 @@ class SDRController:
     def scan_frequencies(self, start_mhz, end_mhz, step_mhz=0.1):
         """Scan frequency range and return signal strengths"""
         results = []
+        logger.info(f"Starting scan from {start_mhz} to {end_mhz} MHz, step {step_mhz}")
         try:
             for freq in np.arange(start_mhz, end_mhz, step_mhz):
                 self.set_frequency(freq)
@@ -89,13 +102,15 @@ class SDRController:
                     'frequency': freq,
                     'strength': strength
                 })
+            logger.info(f"Scan complete: {len(results)} frequencies scanned")
         except Exception as e:
-            print(f"Scan error: {e}")
+            logger.error(f"Scan error: {e}")
         return results
     
     def start_recording(self, duration=10, filename=None):
         """Start recording IQ samples"""
         if self.recording_thread and self.recording_thread.is_alive():
+            logger.warning("Recording already in progress")
             return False, "Recording already in progress"
         
         if not filename:
@@ -103,6 +118,7 @@ class SDRController:
             filename = f"/opt/ai-sdr/recordings/recording_{timestamp}.iq"
         
         os.makedirs("/opt/ai-sdr/recordings", exist_ok=True)
+        logger.info(f"Starting recording: {duration}s to {filename}")
         
         def record():
             try:
@@ -114,8 +130,9 @@ class SDRController:
                     'timestamp': datetime.now().isoformat(),
                     'duration': duration
                 })
+                logger.info(f"Recording complete: {filename}")
             except Exception as e:
-                print(f"Recording error: {e}")
+                logger.error(f"Recording error: {e}")
         
         self.recording_thread = threading.Thread(target=record)
         self.recording_thread.start()
