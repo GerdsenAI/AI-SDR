@@ -113,25 +113,92 @@ class RTLSDRDevice(SDRDevice):
                 pass
             self.device = None
 
-    def set_sample_rate(self, rate: float) -> None:
-        """Set sample rate"""
-        self.sample_rate = rate
-        if self.device:
-            self.device.sample_rate = rate
+    def set_sample_rate(self, rate: float) -> Tuple[bool, str]:
+        """
+        Set sample rate with validation
 
-    def set_center_frequency(self, freq: float) -> None:
-        """Set center frequency"""
-        # Clamp to valid range
-        freq = max(self.min_freq, min(self.max_freq, freq))
-        self.center_freq = freq
-        if self.device:
-            self.device.center_freq = freq
+        Returns:
+            (success, message) tuple
+        """
+        try:
+            # Validate sample rate
+            if rate <= 0:
+                return False, "Sample rate must be positive"
 
-    def set_gain(self, gain) -> None:
-        """Set gain (auto or 0-49.6 dB)"""
-        self.gain = gain
-        if self.device:
-            self.device.gain = gain
+            if rate > 3.2e6:  # RTL-SDR max
+                logging.warning(f"Sample rate {rate/1e6:.1f} MHz may be too high for RTL-SDR")
+
+            self.sample_rate = rate
+            if self.device:
+                self.device.sample_rate = rate
+                logging.info(f"Sample rate set to {rate/1e6:.3f} MHz")
+
+            return True, f"Sample rate set to {rate/1e6:.3f} MHz"
+
+        except Exception as e:
+            error_msg = f"Failed to set sample rate: {str(e)}"
+            logging.error(error_msg)
+            return False, error_msg
+
+    def set_center_frequency(self, freq: float) -> Tuple[bool, str]:
+        """
+        Set center frequency with validation
+
+        Returns:
+            (success, message) tuple
+        """
+        try:
+            # Validate frequency
+            if freq <= 0:
+                return False, "Frequency must be positive"
+
+            # Clamp to valid range
+            original_freq = freq
+            freq = max(self.min_freq, min(self.max_freq, freq))
+
+            if freq != original_freq:
+                logging.warning(f"Frequency {original_freq/1e6:.1f} MHz clamped to valid range")
+
+            self.center_freq = freq
+            if self.device:
+                self.device.center_freq = freq
+                logging.info(f"Tuned to {freq/1e6:.3f} MHz")
+
+            return True, f"Tuned to {freq/1e6:.3f} MHz"
+
+        except Exception as e:
+            error_msg = f"Failed to set frequency: {str(e)}"
+            logging.error(error_msg)
+            return False, error_msg
+
+    def set_gain(self, gain) -> Tuple[bool, str]:
+        """
+        Set gain with validation
+
+        Returns:
+            (success, message) tuple
+        """
+        try:
+            if gain != 'auto':
+                # Validate numeric gain
+                try:
+                    gain_value = float(gain)
+                    if gain_value < 0 or gain_value > 50:
+                        logging.warning(f"Gain {gain_value} dB may be out of optimal range (0-50 dB)")
+                except (ValueError, TypeError):
+                    return False, f"Invalid gain value: {gain}"
+
+            self.gain = gain
+            if self.device:
+                self.device.gain = gain
+                logging.info(f"Gain set to {gain}")
+
+            return True, f"Gain set to {gain}"
+
+        except Exception as e:
+            error_msg = f"Failed to set gain: {str(e)}"
+            logging.error(error_msg)
+            return False, error_msg
 
     def read_samples(self, num_samples: int) -> np.ndarray:
         """Read IQ samples synchronously"""
@@ -433,18 +500,24 @@ class SDRController:
             return self.device.get_device_info()
         return {'type': 'none'}
 
-    # Proxy methods to current device
-    def set_sample_rate(self, rate: float) -> None:
+    # Proxy methods to current device with error handling
+    def set_sample_rate(self, rate: float) -> Tuple[bool, str]:
+        """Set sample rate with validation"""
         if self.device:
-            self.device.set_sample_rate(rate)
+            return self.device.set_sample_rate(rate)
+        return False, "No device connected"
 
-    def set_center_frequency(self, freq: float) -> None:
+    def set_center_frequency(self, freq: float) -> Tuple[bool, str]:
+        """Set center frequency with validation"""
         if self.device:
-            self.device.set_center_frequency(freq)
+            return self.device.set_center_frequency(freq)
+        return False, "No device connected"
 
-    def set_gain(self, gain) -> None:
+    def set_gain(self, gain) -> Tuple[bool, str]:
+        """Set gain with validation"""
         if self.device:
-            self.device.set_gain(gain)
+            return self.device.set_gain(gain)
+        return False, "No device connected"
 
     def read_samples(self, num_samples: int) -> np.ndarray:
         if self.device:
