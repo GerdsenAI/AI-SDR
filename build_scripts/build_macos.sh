@@ -16,7 +16,7 @@ if [[ "$OSTYPE" != "darwin"* ]]; then
 fi
 
 # Version
-VERSION="1.1.0"
+VERSION="1.2.0"
 
 # Clean previous builds
 echo "Cleaning previous builds..."

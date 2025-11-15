@@ -8,7 +8,7 @@ echo ==================================
 echo.
 
 REM Version
-set VERSION=1.1.0
+set VERSION=1.2.0
 
 REM Clean previous builds
 echo Cleaning previous builds...

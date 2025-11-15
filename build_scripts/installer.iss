@@ -2,7 +2,7 @@
 ; Requires Inno Setup 6: https://jrsoftware.org/isdl.php
 
 #define MyAppName "AI-SDR"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "AI-SDR Project"
 #define MyAppURL "https://github.com/GerdsenAI/AI-SDR"
 #define MyAppExeName "AI-SDR.exe"

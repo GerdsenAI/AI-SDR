@@ -78,12 +78,12 @@ if sys.platform == 'darwin':
         name='AI-SDR.app',
         icon='assets/icon.icns',
         bundle_identifier='com.aisdr.app',
-        version='1.1.0',
+        version='1.2.0',
         info_plist={
             'NSPrincipalClass': 'NSApplication',
             'NSHighResolutionCapable': 'True',
-            'CFBundleShortVersionString': '1.1.0',
-            'CFBundleVersion': '1.1.0',
+            'CFBundleShortVersionString': '1.2.0',
+            'CFBundleVersion': '1.2.0',
             'NSHumanReadableCopyright': 'Copyright © 2025 AI-SDR Project',
         },
     )
