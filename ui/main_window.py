@@ -620,52 +620,90 @@ class MainWindow(QMainWindow):
             self.status_bar.showMessage("SDR disconnected")
 
     def set_frequency(self):
-        """Set SDR frequency"""
-        freq_mhz = self.freq_spinbox.value()
-        if self.sdr_controller.is_open():
-            self.sdr_controller.set_center_frequency(freq_mhz * 1e6)
-            self.status_bar.showMessage(f"Frequency: {freq_mhz:.3f} MHz")
+        """Set SDR frequency with error handling"""
+        try:
+            freq_mhz = self.freq_spinbox.value()
+            if self.sdr_controller.is_open():
+                success, message = self.sdr_controller.set_center_frequency(freq_mhz * 1e6)
+                if success:
+                    self.status_bar.showMessage(message, 3000)
+                else:
+                    self.status_bar.showMessage(f"Error: {message}", 5000)
+                    QMessageBox.warning(self, "Frequency Error", message)
+            else:
+                self.status_bar.showMessage("No SDR connected", 3000)
+        except Exception as e:
+            error_msg = f"Failed to set frequency: {str(e)}"
+            logging.error(error_msg)
+            QMessageBox.critical(self, "Error", error_msg)
 
     def set_frequency_value(self, freq_mhz: float):
         """Set frequency value directly"""
-        self.freq_spinbox.setValue(freq_mhz)
+        try:
+            self.freq_spinbox.setValue(freq_mhz)
+        except Exception as e:
+            logging.error(f"Failed to set frequency value: {e}")
 
     def set_sample_rate(self):
-        """Set sample rate"""
-        text = self.samplerate_combo.currentText()
-        rate_map = {
-            "250 kHz": 0.25e6,
-            "1.024 MHz": 1.024e6,
-            "1.536 MHz": 1.536e6,
-            "1.92 MHz": 1.92e6,
-            "2.048 MHz": 2.048e6,
-            "2.4 MHz": 2.4e6,
-            "2.56 MHz": 2.56e6
-        }
-        rate = rate_map.get(text, 2.048e6)
+        """Set sample rate with error handling"""
+        try:
+            text = self.samplerate_combo.currentText()
+            rate_map = {
+                "250 kHz": 0.25e6,
+                "1.024 MHz": 1.024e6,
+                "1.536 MHz": 1.536e6,
+                "1.92 MHz": 1.92e6,
+                "2.048 MHz": 2.048e6,
+                "2.4 MHz": 2.4e6,
+                "2.56 MHz": 2.56e6
+            }
+            rate = rate_map.get(text, 2.048e6)
 
-        if self.sdr_controller.is_open():
-            self.sdr_controller.set_sample_rate(rate)
-            self.signal_processor.sample_rate = rate
+            if self.sdr_controller.is_open():
+                success, message = self.sdr_controller.set_sample_rate(rate)
+                if success:
+                    self.signal_processor.sample_rate = rate
+                    self.status_bar.showMessage(message, 3000)
+                else:
+                    self.status_bar.showMessage(f"Error: {message}", 5000)
+                    QMessageBox.warning(self, "Sample Rate Error", message)
+            else:
+                self.status_bar.showMessage("No SDR connected", 3000)
+        except Exception as e:
+            error_msg = f"Failed to set sample rate: {str(e)}"
+            logging.error(error_msg)
+            QMessageBox.critical(self, "Error", error_msg)
 
     def toggle_auto_gain(self):
-        """Toggle auto gain"""
-        auto = self.gain_auto_cb.isChecked()
-        self.gain_slider.setEnabled(not auto)
+        """Toggle auto gain with error handling"""
+        try:
+            auto = self.gain_auto_cb.isChecked()
+            self.gain_slider.setEnabled(not auto)
 
-        if auto:
-            if self.sdr_controller.is_open():
-                self.sdr_controller.set_gain('auto')
-            self.gain_label.setText("Gain: Auto")
-        else:
-            self.set_gain()
+            if auto:
+                if self.sdr_controller.is_open():
+                    success, message = self.sdr_controller.set_gain('auto')
+                    if not success:
+                        self.status_bar.showMessage(f"Warning: {message}", 5000)
+                self.gain_label.setText("Gain: Auto")
+            else:
+                self.set_gain()
+        except Exception as e:
+            logging.error(f"Failed to toggle auto gain: {e}")
 
     def set_gain(self):
-        """Set gain value"""
-        gain_val = self.gain_slider.value() / 10.0  # Convert to dB
-        if self.sdr_controller.is_open() and not self.gain_auto_cb.isChecked():
-            self.sdr_controller.set_gain(gain_val)
-        self.gain_label.setText(f"Gain: {gain_val:.1f} dB")
+        """Set gain value with error handling"""
+        try:
+            gain_val = self.gain_slider.value() / 10.0  # Convert to dB
+            if self.sdr_controller.is_open() and not self.gain_auto_cb.isChecked():
+                success, message = self.sdr_controller.set_gain(gain_val)
+                if success:
+                    self.status_bar.showMessage(message, 3000)
+                else:
+                    self.status_bar.showMessage(f"Warning: {message}", 5000)
+            self.gain_label.setText(f"Gain: {gain_val:.1f} dB")
+        except Exception as e:
+            logging.error(f"Failed to set gain: {e}")
 
     def update_spectrum_display(self, freqs, power_db, waterfall, center_freq):
         """Update spectrum and waterfall displays"""
@@ -682,41 +720,83 @@ class MainWindow(QMainWindow):
                 self.signal_info_label.setText(f"RSSI: {rssi:.1f} dBm\nSNR: {snr:.1f} dB")
 
     def send_chat_message(self):
-        """Send message to AI"""
-        if not self.llm_interface or not self.llm_interface.current_model:
-            QMessageBox.warning(self, "LLM Not Connected",
-                              "Please connect to an LLM provider first!")
-            return
+        """Send message to AI with enhanced error handling"""
+        try:
+            # Validate LLM connection
+            if not self.llm_interface:
+                QMessageBox.warning(self, "LLM Not Connected",
+                                  "Please connect to an LLM provider first!\n\n"
+                                  "Go to the AI Assistant tab and click 'Connect & List Models'.")
+                return
 
-        message = self.chat_input.text().strip()
-        if not message:
-            return
+            if not self.llm_interface.is_connected:
+                QMessageBox.warning(self, "LLM Not Connected",
+                                  "LLM connection lost. Please reconnect.\n\n"
+                                  "Check your LLM provider settings and try connecting again.")
+                return
 
-        # Display user message
-        self.chat_display.append(f"<b>You:</b> {message}")
+            if not self.llm_interface.current_model:
+                QMessageBox.warning(self, "No Model Selected",
+                                  "Please select a model from the dropdown first!")
+                return
 
-        # Get model
-        model = self.llm_model_combo.currentText()
-        if model:
-            self.llm_interface.set_model(model)
+            message = self.chat_input.text().strip()
+            if not message:
+                return
 
-        # Get response
-        response = self.llm_interface.chat(
-            message,
-            system_prompt=self.llm_interface.get_sdr_system_prompt()
-        )
+            # Display user message
+            self.chat_display.append(f"<b>You:</b> {message}")
+            self.chat_display.append("")  # Add spacing
 
-        # Display response
-        self.chat_display.append(f"<b>AI:</b> {response}")
-        self.chat_display.append("<hr>")
+            # Disable input while processing
+            self.chat_input.setEnabled(False)
+            self.chat_send_button.setEnabled(False)
+            self.status_bar.showMessage("Processing with AI...", 0)
 
-        # Clear input
-        self.chat_input.clear()
+            # Get model
+            model = self.llm_model_combo.currentText()
+            if model:
+                self.llm_interface.set_model(model)
 
-        # Scroll to bottom
-        self.chat_display.verticalScrollBar().setValue(
-            self.chat_display.verticalScrollBar().maximum()
-        )
+            # Get response
+            response = self.llm_interface.chat(
+                message,
+                system_prompt=self.llm_interface.get_sdr_system_prompt()
+            )
+
+            # Check if response is an error
+            if response.startswith("Error:"):
+                self.chat_display.append(f"<b style='color:#FF5555'>AI Error:</b> {response}")
+                QMessageBox.warning(self, "AI Error", response)
+            else:
+                # Display response
+                self.chat_display.append(f"<b>AI:</b> {response}")
+
+            self.chat_display.append("<hr>")
+
+            # Clear input
+            self.chat_input.clear()
+
+            # Re-enable input
+            self.chat_input.setEnabled(True)
+            self.chat_send_button.setEnabled(True)
+            self.status_bar.showMessage("Ready", 3000)
+
+            # Scroll to bottom
+            self.chat_display.verticalScrollBar().setValue(
+                self.chat_display.verticalScrollBar().maximum()
+            )
+
+        except Exception as e:
+            error_msg = f"Error communicating with AI: {str(e)}"
+            logging.error(error_msg)
+            self.chat_display.append(f"<b style='color:#FF5555'>Error:</b> {error_msg}")
+            QMessageBox.critical(self, "AI Error", error_msg)
+
+            # Re-enable input
+            self.chat_input.setEnabled(True)
+            self.chat_send_button.setEnabled(True)
+            self.status_bar.showMessage("Error occurred", 5000)
 
     def explain_current_frequency(self):
         """Ask AI to explain current frequency"""
