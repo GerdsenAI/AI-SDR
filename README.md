@@ -105,7 +105,31 @@ AI-SDR is a powerful desktop application that combines traditional SDR functiona
 
 ## 🚀 Installation
 
-### Prerequisites
+### Quick Install (Pre-built Binaries)
+
+Download the latest release for your platform:
+
+**[📥 Download Latest Release](https://github.com/GerdsenAI/AI-SDR/releases/latest)**
+
+#### Windows
+1. Download `AI-SDR-v1.1.0-Setup.exe`
+2. Run the installer
+3. Launch from Start Menu or Desktop shortcut
+
+#### macOS
+1. Download `AI-SDR-v1.1.0-macOS.dmg`
+2. Open the DMG and drag AI-SDR to Applications
+3. Launch from Applications folder
+4. (First time) Right-click → Open to bypass Gatekeeper
+
+#### Linux
+1. Download `AI-SDR-v1.1.0-Linux.tar.gz`
+2. Extract: `tar -xzf AI-SDR-v1.1.0-Linux.tar.gz`
+3. Run: `cd AI-SDR && ./AI-SDR`
+
+### Install from Source
+
+#### Prerequisites
 
 **Hardware:**
 - **SDR Device**: RTL-SDR (e.g., NooElec NESDR Nano 3), HackRF, LimeSDR, or any SoapySDR-compatible device
@@ -476,11 +500,46 @@ See [LICENSE](LICENSE) file for details.
 pytest tests/
 ```
 
-### Building Standalone Executable
-```bash
-# Using PyInstaller
-pyinstaller --onefile --windowed main.py
+### Building Standalone Executables
+
+AI-SDR includes build scripts for creating distributable installers:
+
+#### Windows
+```batch
+cd build_scripts
+build_windows.bat
 ```
+Creates: `dist/AI-SDR-1.1.0-Setup.exe` (Inno Setup installer)
+
+#### macOS
+```bash
+cd build_scripts
+./build_macos.sh
+```
+Creates: `dist/AI-SDR-1.1.0-macOS.dmg` (Disk image installer)
+
+#### Linux
+```bash
+pyinstaller AI-SDR.spec --clean --noconfirm
+cd dist && tar -czf AI-SDR-1.1.0-Linux.tar.gz AI-SDR
+```
+Creates: `dist/AI-SDR-1.1.0-Linux.tar.gz` (Portable archive)
+
+See `build_scripts/README.md` for detailed build instructions and options.
+
+### Creating a Release
+
+```bash
+cd build_scripts
+./create_release.sh 1.1.0
+```
+
+This script will:
+1. Update version numbers in all files
+2. Commit changes
+3. Create and push a version tag
+4. Trigger GitHub Actions to build for all platforms
+5. Automatically create a GitHub release with binaries
 
 ### Code Style
 - Follow PEP 8
