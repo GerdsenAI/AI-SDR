@@ -5,6 +5,29 @@ All notable changes to AI-SDR will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Build Pipeline and Installers**:
+  - PyInstaller spec file for cross-platform builds
+  - GitHub Actions workflow for automated builds on tag push
+  - Windows installer with Inno Setup
+  - macOS app bundle and DMG installer
+  - Linux portable archive
+  - Automated release creation with binaries
+  - Build scripts for local development
+  - Release creation script with version management
+
+- **Build Documentation**:
+  - Comprehensive build instructions in `build_scripts/README.md`
+  - Icon asset guidelines
+  - Code signing instructions
+  - CI/CD pipeline documentation
+
+### Changed
+- Updated README with installation instructions for pre-built binaries
+- Added development section with build instructions
+
 ## [1.1.0] - 2025-01-15
 
 ### Added

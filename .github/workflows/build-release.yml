@@ -1,0 +1,177 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'  # Trigger on version tags (e.g., v1.1.0)
+  workflow_dispatch:  # Allow manual trigger
+    inputs:
+      version:
+        description: 'Version number'
+        required: true
+        default: '1.1.0'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller pillow
+
+      - name: Build Windows executable
+        run: |
+          pyinstaller AI-SDR.spec --clean --noconfirm
+
+      - name: Create artifact
+        run: |
+          cd dist
+          Compress-Archive -Path AI-SDR -DestinationPath AI-SDR-${{ github.ref_name }}-Windows.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: AI-SDR-Windows
+          path: dist/AI-SDR-${{ github.ref_name }}-Windows.zip
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller pillow
+
+      - name: Build macOS app
+        run: |
+          pyinstaller AI-SDR.spec --clean --noconfirm
+
+      - name: Create DMG
+        run: |
+          # Simple DMG creation (for GitHub Actions)
+          brew install create-dmg || true
+          VERSION="${{ github.ref_name }}"
+          VERSION="${VERSION#v}"  # Remove 'v' prefix
+
+          # Create DMG
+          hdiutil create -srcfolder dist/AI-SDR.app -volname "AI-SDR" \
+            -fs HFS+ -format UDZO -o "dist/AI-SDR-${VERSION}-macOS.dmg"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: AI-SDR-macOS
+          path: dist/AI-SDR-*.dmg
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            librtlsdr-dev libsoapysdr-dev \
+            portaudio19-dev python3-pyqt6 libqt6widgets6
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller pillow
+
+      - name: Build Linux executable
+        run: |
+          pyinstaller AI-SDR.spec --clean --noconfirm
+
+      - name: Create tarball
+        run: |
+          cd dist
+          tar -czf AI-SDR-${{ github.ref_name }}-Linux.tar.gz AI-SDR
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: AI-SDR-Linux
+          path: dist/AI-SDR-${{ github.ref_name }}-Linux.tar.gz
+
+  create-release:
+    needs: [build-windows, build-macos, build-linux]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v3
+        with:
+          path: artifacts
+
+      - name: Create Release
+        id: create_release
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref_name }}
+          release_name: AI-SDR ${{ github.ref_name }}
+          body_path: CHANGELOG.md
+          draft: false
+          prerelease: false
+
+      - name: Upload Windows Release Asset
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ steps.create_release.outputs.upload_url }}
+          asset_path: artifacts/AI-SDR-Windows/AI-SDR-${{ github.ref_name }}-Windows.zip
+          asset_name: AI-SDR-${{ github.ref_name }}-Windows.zip
+          asset_content_type: application/zip
+
+      - name: Upload macOS Release Asset
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ steps.create_release.outputs.upload_url }}
+          asset_path: artifacts/AI-SDR-macOS/AI-SDR-*.dmg
+          asset_name: AI-SDR-${{ github.ref_name }}-macOS.dmg
+          asset_content_type: application/x-apple-diskimage
+
+      - name: Upload Linux Release Asset
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ steps.create_release.outputs.upload_url }}
+          asset_path: artifacts/AI-SDR-Linux/AI-SDR-${{ github.ref_name }}-Linux.tar.gz
+          asset_name: AI-SDR-${{ github.ref_name }}-Linux.tar.gz
+          asset_content_type: application/gzip
