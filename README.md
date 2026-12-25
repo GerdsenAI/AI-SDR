@@ -100,6 +100,32 @@ AI-SDR is a powerful desktop application that combines traditional SDR functiona
 - **No Telemetry** - Your data stays on your machine
 - **No Cloud APIs** - All AI runs on your hardware
 - **Open Source** - Audit the code yourself (GPL-3.0)
+- **Localhost by default** - `app.py` and `stream_server.py` bind `127.0.0.1` unless you override the host
+- **Control API auth** - mutating `/api` POST routes require `AI_SDR_API_TOKEN` when the server is reachable beyond loopback
+
+#### Web control API (LAN / remote)
+
+`python app.py` and `python stream_server.py` listen on **127.0.0.1** by default. Health and read-only status routes stay unauthenticated. Radio-control POST routes require a token when `AI_SDR_API_TOKEN` is set, and reject non-local clients when it is not. Binding beyond loopback without a token fails closed at startup.
+
+| Variable / flag | Purpose | Default |
+|---|---|---|
+| `AI_SDR_BIND` / `--host` | Listen address (`AI_SDR_HOST` is an alias) | `127.0.0.1` |
+| `AI_SDR_PORT` / `--port` | Listen port | `5000` (`app.py`), `8000` (`stream_server.py`) |
+| `AI_SDR_CORS_ORIGINS` | Comma-separated CORS allowlist | `http://127.0.0.1:5000`, `http://localhost:5000`, `http://127.0.0.1:8000`, `http://localhost:8000` |
+| `AI_SDR_API_TOKEN` | Shared secret for mutating POST routes (`Authorization: Bearer <token>` or `X-API-Token`) | unset (loopback-only POSTs allowed) |
+| `AI_SDR_PUBLIC_HOST` | Hostname printed in stream URLs (`stream_server.py`, `network_audio.sh`) | `127.0.0.1` when the bind address is unspecified |
+
+Example LAN listen (token required):
+
+```bash
+export AI_SDR_BIND=0.0.0.0
+export AI_SDR_API_TOKEN='replace-with-a-long-random-token'
+export AI_SDR_CORS_ORIGINS='http://192.168.1.10:5000'
+export AI_SDR_PUBLIC_HOST=192.168.1.10
+python app.py
+```
+
+`network_audio.sh` also honors `AI_SDR_BIND` (VLC listen address, default `127.0.0.1`) and `AI_SDR_PUBLIC_HOST` (printed URL). Pass a public hostname as the optional third argument if you prefer not to set the env var.
 
 ---
 

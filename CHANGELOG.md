@@ -8,10 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
-- Removed hardcoded private LAN IP (`10.69.7.100`) from printed stream URLs in `stream_server.py` and `network_audio.sh`. Displayed URLs now use `STREAM_HOST` (or `--advertise-host` on the Python server) when set, otherwise a detected host address, falling back to `127.0.0.1`. IPv6 literals are bracketed in printed URLs. Bind address (`STREAM_BIND_HOST`) and port (`STREAM_PORT`) apply to both launchers; `stream_server.py` also accepts `--host`/`--port`.
+- Bind `app.py` and `stream_server.py` to `127.0.0.1` by default (`AI_SDR_BIND` / `--host` to override).
+- Restrict Flask CORS to an explicit localhost allowlist (`AI_SDR_CORS_ORIGINS`).
+- Require `AI_SDR_API_TOKEN` on mutating radio-control POST routes; fail closed when binding beyond loopback without a token. `GET /api/health` and read-only status stay unauthenticated.
+- Replace hardcoded `10.69.7.100` stream URLs with `AI_SDR_PUBLIC_HOST` / CLI placeholders.
+- Add the full GPL-3.0 text in `LICENSE` so GitHub's license detector matches the declared license.
+- Pin GitHub Actions to commit SHAs, set least-privilege `permissions`, and replace deprecated release actions.
 
-### Added
-- GNU General Public License v3.0 text at repository root (`LICENSE`), matching the project's declared GPL-3.0 license and the Windows installer `LicenseFile` reference.
+### Changed
+- Document why `requirements.txt` keeps `>=` floors (native SDR/Qt/PyTorch wheels) instead of exact pins. Add Flask and flask-cors for the web control UI.
 
 ## [1.2.0] - 2025-11-15
 

@@ -4,15 +4,19 @@ RTL-SDR Audio Streaming Server
 Streams audio over HTTP for browser playback
 """
 from flask import Flask, Response, render_template_string
-import argparse
-import os
-import socket
 import subprocess
 import threading
 import queue
 import time
 import signal
 import sys
+
+from web_security import (
+    advertised_url,
+    parse_server_args,
+    resolve_bind_host,
+    resolve_bind_port,
+)
 
 app = Flask(__name__)
 audio_queue = queue.Queue(maxsize=100)
@@ -198,65 +202,7 @@ def signal_handler(sig, frame):
                    capture_output=True)
     sys.exit(0)
 
-def format_stream_url(host, port):
-    """Build an http URL; bracket IPv6 literals in the authority."""
-    if ":" in host and not host.startswith("["):
-        host = f"[{host}]"
-    return f"http://{host}:{port}"
-
-
-def detect_display_host():
-    """Best-effort LAN address for printed URLs; never a hardcoded private IP."""
-    try:
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try:
-            # TEST-NET-1; UDP connect sends no packets
-            sock.connect(("192.0.2.1", 1))
-            ip = sock.getsockname()[0]
-        finally:
-            sock.close()
-        if ip:
-            return ip
-    except OSError:
-        pass
-    return "127.0.0.1"
-
-
-def parse_args(argv=None):
-    parser = argparse.ArgumentParser(
-        description="RTL-SDR audio streaming server"
-    )
-    parser.add_argument(
-        "--host",
-        default=os.environ.get("STREAM_BIND_HOST", "0.0.0.0"),
-        help="Address to bind (default: 0.0.0.0, or STREAM_BIND_HOST)",
-    )
-    parser.add_argument(
-        "--port",
-        type=int,
-        default=os.environ.get("STREAM_PORT", "8000"),
-        help="Port to bind (default: 8000, or STREAM_PORT)",
-    )
-    parser.add_argument(
-        "--advertise-host",
-        default=os.environ.get("STREAM_HOST"),
-        help=(
-            "Hostname or IP printed in the browser URL "
-            "(default: STREAM_HOST, else detected host, else 127.0.0.1)"
-        ),
-    )
-    return parser.parse_args(argv)
-
-
 if __name__ == '__main__':
-    args = parse_args()
-    if args.advertise_host:
-        display_host = args.advertise_host
-    elif args.host not in ("0.0.0.0", "::", ""):
-        display_host = args.host
-    else:
-        display_host = detect_display_host()
-
     signal.signal(signal.SIGINT, signal_handler)
     
     # Start initial stream
@@ -264,11 +210,18 @@ if __name__ == '__main__':
                     args=(STATIONS[current_station]['freq'],),
                     daemon=True).start()
     
+    args = parse_server_args(default_port=8000)
+    host = resolve_bind_host(cli_host=args.host)
+    port = resolve_bind_port(cli_port=args.port, default=8000)
+    stream_url = advertised_url(host, port)
+
     print("=" * 50)
     print("POLICE SCANNER WEB AUDIO STREAMER")
     print("=" * 50)
-    print(f"Open in browser: {format_stream_url(display_host, args.port)}")
+    print(f"Open in browser: {stream_url}")
+    print("Override bind with --host/--port or AI_SDR_BIND/AI_SDR_PORT.")
+    print("Override the printed hostname with AI_SDR_PUBLIC_HOST.")
     print("Press Ctrl+C to stop")
     print("=" * 50)
-    
-    app.run(host=args.host, port=args.port, debug=False)
+
+    app.run(host=host, port=port, debug=False)
