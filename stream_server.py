@@ -11,6 +11,13 @@ import time
 import signal
 import sys
 
+from web_security import (
+    advertised_url,
+    parse_server_args,
+    resolve_bind_host,
+    resolve_bind_port,
+)
+
 app = Flask(__name__)
 audio_queue = queue.Queue(maxsize=100)
 rtl_process = None
@@ -203,11 +210,18 @@ if __name__ == '__main__':
                     args=(STATIONS[current_station]['freq'],),
                     daemon=True).start()
     
+    args = parse_server_args(default_port=8000)
+    host = resolve_bind_host(cli_host=args.host)
+    port = resolve_bind_port(cli_port=args.port, default=8000)
+    stream_url = advertised_url(host, port)
+
     print("=" * 50)
     print("POLICE SCANNER WEB AUDIO STREAMER")
     print("=" * 50)
-    print("Open in browser: http://10.69.7.100:8000")
+    print(f"Open in browser: {stream_url}")
+    print("Override bind with --host/--port or AI_SDR_BIND/AI_SDR_PORT.")
+    print("Override the printed hostname with AI_SDR_PUBLIC_HOST.")
     print("Press Ctrl+C to stop")
     print("=" * 50)
-    
-    app.run(host='0.0.0.0', port=8000, debug=False)
+
+    app.run(host=host, port=port, debug=False)

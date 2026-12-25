@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Bind `app.py` and `stream_server.py` to `127.0.0.1` by default (`AI_SDR_BIND` / `--host` to override).
+- Restrict Flask CORS to an explicit localhost allowlist (`AI_SDR_CORS_ORIGINS`).
+- Require `AI_SDR_API_TOKEN` on mutating radio-control POST routes; fail closed when binding beyond loopback without a token. `GET /api/health` and read-only status stay unauthenticated.
+- Replace hardcoded `10.69.7.100` stream URLs with `AI_SDR_PUBLIC_HOST` / CLI placeholders.
+- Pin GitHub Actions to commit SHAs, set least-privilege `permissions`, and replace deprecated release actions.
+
+### Changed
+- Document why `requirements.txt` keeps `>=` floors (native SDR/Qt/PyTorch wheels) instead of exact pins. Add Flask and flask-cors for the web control UI.
+
 ## [1.2.0] - 2025-11-15
 
 ### Added

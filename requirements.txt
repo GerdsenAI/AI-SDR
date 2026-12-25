@@ -1,5 +1,11 @@
 # AI-SDR Desktop Application Requirements
 # Cross-platform AI-enhanced Software Defined Radio
+#
+# Version policy: keep minimum versions (>=), not exact pins.
+# SoapySDR, RTL-SDR, PyQt6, and PyTorch wheels differ by OS/architecture;
+# pinning exact versions would break installs on supported platforms.
+# There is no lockfile for the same reason. Raise floors when a CVE fix
+# is known to be compatible across those stacks.
 
 # ===== Core SDR Libraries =====
 SoapySDR>=0.8.1
@@ -44,6 +50,10 @@ pyyaml>=6.0.1
 # ===== Web/Network (for LLM APIs) =====
 httpx>=0.25.0
 aiohttp>=3.9.0
+
+# ===== Web control UI (app.py / stream_server.py) =====
+Flask>=3.0.0
+flask-cors>=4.0.0
 
 # ===== Development Tools (optional) =====
 # pytest>=7.4.3
