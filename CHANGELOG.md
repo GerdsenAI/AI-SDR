@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Restrict Flask CORS to an explicit localhost allowlist (`AI_SDR_CORS_ORIGINS`).
 - Require `AI_SDR_API_TOKEN` on mutating radio-control POST routes; fail closed when binding beyond loopback without a token. `GET /api/health` and read-only status stay unauthenticated.
 - Replace hardcoded `10.69.7.100` stream URLs with `AI_SDR_PUBLIC_HOST` / CLI placeholders.
+- Add the full GPL-3.0 text in `LICENSE` so GitHub's license detector matches the declared license.
 - Pin GitHub Actions to commit SHAs, set least-privilege `permissions`, and replace deprecated release actions.
 
 ### Changed

@@ -240,4 +240,5 @@ For build issues, check:
 
 ## License
 
-Build scripts are part of the AI-SDR project and use the same GPL-3.0 license.
+Build scripts are part of the AI-SDR project and are licensed under the
+[GNU General Public License v3.0 (GPL-3.0)](../LICENSE).
