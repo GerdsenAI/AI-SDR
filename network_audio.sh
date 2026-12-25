@@ -1,19 +1,43 @@
 #!/bin/bash
 # Network Audio Streaming for RTL-SDR
 # Streams police scanner audio over network
+#
+# Usage: ./network_audio.sh [frequency_mhz] [port]
+# Environment:
+#   STREAM_HOST  Hostname or IP printed in the stream URL
+#                (default: detected host, else 127.0.0.1)
+#   STREAM_PORT  HTTP streaming port when argv[2] is omitted (default: 8080)
 
 FREQ=${1:-155.025}  # Default to Scott Police
-PORT=${2:-8080}     # HTTP streaming port
+PORT=${2:-${STREAM_PORT:-8080}}     # HTTP streaming port
+
+resolve_display_host() {
+    if [ -n "${STREAM_HOST:-}" ]; then
+        printf '%s\n' "$STREAM_HOST"
+        return
+    fi
+    local host=""
+    if command -v ip >/dev/null 2>&1; then
+        host=$(ip -4 route get 192.0.2.1 2>/dev/null | awk '{for (i=1; i<=NF; i++) if ($i=="src") {print $(i+1); exit}}')
+    fi
+    if [ -z "$host" ] && command -v hostname >/dev/null 2>&1; then
+        host=$(hostname -I 2>/dev/null | awk '{print $1}')
+    fi
+    printf '%s\n' "${host:-127.0.0.1}"
+}
+
+DISPLAY_HOST=$(resolve_display_host)
 
 echo "========================================"
 echo "RTL-SDR NETWORK AUDIO STREAMER"
 echo "========================================"
 echo "Frequency: $FREQ MHz"
-echo "Stream URL: http://10.69.7.100:$PORT"
+echo "Stream URL: http://$DISPLAY_HOST:$PORT"
 echo ""
 echo "Open this URL in your browser or VLC:"
-echo "http://10.69.7.100:$PORT"
+echo "http://$DISPLAY_HOST:$PORT"
 echo ""
+echo "Set STREAM_HOST to override the printed address."
 echo "Press Ctrl+C to stop"
 echo "========================================"
 

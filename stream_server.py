@@ -4,6 +4,9 @@ RTL-SDR Audio Streaming Server
 Streams audio over HTTP for browser playback
 """
 from flask import Flask, Response, render_template_string
+import argparse
+import os
+import socket
 import subprocess
 import threading
 import queue
@@ -195,7 +198,58 @@ def signal_handler(sig, frame):
                    capture_output=True)
     sys.exit(0)
 
+def detect_display_host():
+    """Best-effort LAN address for printed URLs; never a hardcoded private IP."""
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            # TEST-NET-1; UDP connect sends no packets
+            sock.connect(("192.0.2.1", 1))
+            ip = sock.getsockname()[0]
+        finally:
+            sock.close()
+        if ip:
+            return ip
+    except OSError:
+        pass
+    return "127.0.0.1"
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description="RTL-SDR audio streaming server"
+    )
+    parser.add_argument(
+        "--host",
+        default=os.environ.get("STREAM_BIND_HOST", "0.0.0.0"),
+        help="Address to bind (default: 0.0.0.0, or STREAM_BIND_HOST)",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=int(os.environ.get("STREAM_PORT", "8000")),
+        help="Port to bind (default: 8000, or STREAM_PORT)",
+    )
+    parser.add_argument(
+        "--advertise-host",
+        default=os.environ.get("STREAM_HOST"),
+        help=(
+            "Hostname or IP printed in the browser URL "
+            "(default: STREAM_HOST, else detected host, else 127.0.0.1)"
+        ),
+    )
+    return parser.parse_args(argv)
+
+
 if __name__ == '__main__':
+    args = parse_args()
+    if args.advertise_host:
+        display_host = args.advertise_host
+    elif args.host not in ("0.0.0.0", "::", ""):
+        display_host = args.host
+    else:
+        display_host = detect_display_host()
+
     signal.signal(signal.SIGINT, signal_handler)
     
     # Start initial stream
@@ -206,8 +260,8 @@ if __name__ == '__main__':
     print("=" * 50)
     print("POLICE SCANNER WEB AUDIO STREAMER")
     print("=" * 50)
-    print("Open in browser: http://10.69.7.100:8000")
+    print(f"Open in browser: http://{display_host}:{args.port}")
     print("Press Ctrl+C to stop")
     print("=" * 50)
     
-    app.run(host='0.0.0.0', port=8000, debug=False)
+    app.run(host=args.host, port=args.port, debug=False)

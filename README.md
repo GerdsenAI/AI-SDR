@@ -1,6 +1,6 @@
 # AI-SDR: Intelligent Software Defined Radio
 
-![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)
+[![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)
 
@@ -405,7 +405,7 @@ Contributions are welcome! This is an open-source project licensed under GPL-3.0
 
 This project is licensed under the **GNU General Public License v3.0** (GPL-3.0).
 
-See [LICENSE](LICENSE) file for details.
+See the [LICENSE](LICENSE) file for the full GPL-3.0 terms. GitHub's license detection uses that file (SPDX: `GPL-3.0`).
 
 **Key Points**:
 - ✅ Free to use, modify, and distribute
