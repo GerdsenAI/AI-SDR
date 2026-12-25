@@ -198,6 +198,13 @@ def signal_handler(sig, frame):
                    capture_output=True)
     sys.exit(0)
 
+def format_stream_url(host, port):
+    """Build an http URL; bracket IPv6 literals in the authority."""
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    return f"http://{host}:{port}"
+
+
 def detect_display_host():
     """Best-effort LAN address for printed URLs; never a hardcoded private IP."""
     try:
@@ -227,7 +234,7 @@ def parse_args(argv=None):
     parser.add_argument(
         "--port",
         type=int,
-        default=int(os.environ.get("STREAM_PORT", "8000")),
+        default=os.environ.get("STREAM_PORT", "8000"),
         help="Port to bind (default: 8000, or STREAM_PORT)",
     )
     parser.add_argument(
@@ -260,7 +267,7 @@ if __name__ == '__main__':
     print("=" * 50)
     print("POLICE SCANNER WEB AUDIO STREAMER")
     print("=" * 50)
-    print(f"Open in browser: http://{display_host}:{args.port}")
+    print(f"Open in browser: {format_stream_url(display_host, args.port)}")
     print("Press Ctrl+C to stop")
     print("=" * 50)
     

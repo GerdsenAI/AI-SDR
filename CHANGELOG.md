@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
-- Removed hardcoded private LAN IP (`10.69.7.100`) from printed stream URLs in `stream_server.py` and `network_audio.sh`. Displayed URLs now use `STREAM_HOST` (or `--advertise-host` on the Python server) when set, otherwise a detected host address, falling back to `127.0.0.1`. Bind address and port are configurable via CLI arguments and environment variables (`STREAM_BIND_HOST`, `STREAM_PORT`).
+- Removed hardcoded private LAN IP (`10.69.7.100`) from printed stream URLs in `stream_server.py` and `network_audio.sh`. Displayed URLs now use `STREAM_HOST` (or `--advertise-host` on the Python server) when set, otherwise a detected host address, falling back to `127.0.0.1`. IPv6 literals are bracketed in printed URLs. Bind address (`STREAM_BIND_HOST`) and port (`STREAM_PORT`) apply to both launchers; `stream_server.py` also accepts `--host`/`--port`.
 
 ### Added
 - GNU General Public License v3.0 text at repository root (`LICENSE`), matching the project's declared GPL-3.0 license and the Windows installer `LicenseFile` reference.
