@@ -3,7 +3,6 @@
 AI-SDR Web Application - Flask server for SDR control
 """
 from flask import Flask, render_template, jsonify, request, send_file, Response
-from flask_cors import CORS
 import json
 import os
 import sys
@@ -19,9 +18,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from sdr_controller import SDRController, FREQUENCY_PRESETS
 from ai_processor import AIProcessor
+from web_security import (
+    advertised_url,
+    configure_cors,
+    get_api_token,
+    install_control_auth,
+    parse_server_args,
+    resolve_bind_host,
+    resolve_bind_port,
+    validate_bind_policy,
+)
 
 app = Flask(__name__)
-CORS(app)
+configure_cors(app)
+install_control_auth(app)
 
 # Initialize SDR controller
 sdr = SDRController()
@@ -51,6 +61,14 @@ def monitor_signal():
 def index():
     """Main web interface"""
     return render_template('index.html')
+
+@app.route('/api/health')
+def health():
+    """Liveness probe; reports whether mutating routes require a token."""
+    return jsonify({
+        'status': 'ok',
+        'auth_required': bool(get_api_token()),
+    })
 
 @app.route('/api/status')
 def get_status():
@@ -321,5 +339,16 @@ if __name__ == '__main__':
     else:
         print(f"SDR not connected: {message}")
     
-    # Run Flask app
-    app.run(host='0.0.0.0', port=5000, debug=False)
+    args = parse_server_args(default_port=5000)
+    host = resolve_bind_host(cli_host=args.host)
+    port = resolve_bind_port(cli_port=args.port, default=5000)
+    token = get_api_token()
+    validate_bind_policy(host, token)
+
+    print(f"AI-SDR control UI: {advertised_url(host, port)}")
+    if token:
+        print("Mutating /api POST routes require Authorization: Bearer <token> or X-API-Token.")
+    else:
+        print("Listening on loopback; mutating routes are unauthenticated for local clients.")
+
+    app.run(host=host, port=port, debug=False)

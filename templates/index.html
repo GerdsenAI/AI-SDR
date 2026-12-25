@@ -189,6 +189,29 @@
         
         .connected { color: #4CAF50; }
         .disconnected { color: #F44336; }
+
+        .token-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .token-row input {
+            flex: 1;
+        }
+
+        .token-row button {
+            width: auto;
+            margin-top: 0;
+            padding: 10px 16px;
+        }
+
+        .token-hint {
+            font-size: 0.85em;
+            opacity: 0.8;
+            margin-top: 6px;
+        }
     </style>
 </head>
 <body>
@@ -199,6 +222,15 @@
         </header>
         
         <div id="alert" class="alert"></div>
+
+        <div class="control-panel" id="token-panel" style="display: none;">
+            <h2>API token</h2>
+            <div class="token-row">
+                <input type="password" id="api-token" autocomplete="off" placeholder="AI_SDR_API_TOKEN">
+                <button type="button" onclick="saveApiToken()">Save</button>
+            </div>
+            <div class="token-hint">Required for radio-control POST requests when the server has a token configured, or when used from another host.</div>
+        </div>
         
         <div class="status-bar">
             <div class="status-item">
@@ -314,6 +346,51 @@
         let isConnected = false;
         let statusInterval = null;
         let isAudioPlaying = false;
+
+        function getStoredToken() {
+            return sessionStorage.getItem('aiSdrApiToken') || '';
+        }
+
+        function authHeaders(extra) {
+            const headers = Object.assign({}, extra || {});
+            const token = getStoredToken();
+            if (token) {
+                headers['Authorization'] = 'Bearer ' + token;
+                headers['X-API-Token'] = token;
+            }
+            return headers;
+        }
+
+        async function apiFetch(url, options) {
+            options = options || {};
+            const response = await fetch(url, Object.assign({}, options, {
+                headers: authHeaders(options.headers)
+            }));
+            if (response.status !== 401) {
+                return response;
+            }
+            document.getElementById('token-panel').style.display = 'block';
+            const entered = window.prompt('API token required (AI_SDR_API_TOKEN):');
+            if (!entered) {
+                return response;
+            }
+            sessionStorage.setItem('aiSdrApiToken', entered);
+            document.getElementById('api-token').value = entered;
+            return fetch(url, Object.assign({}, options, {
+                headers: authHeaders(options.headers)
+            }));
+        }
+
+        function saveApiToken() {
+            const token = document.getElementById('api-token').value.trim();
+            if (token) {
+                sessionStorage.setItem('aiSdrApiToken', token);
+                showAlert('API token saved for this browser session', 'success');
+            } else {
+                sessionStorage.removeItem('aiSdrApiToken');
+                showAlert('API token cleared', 'success');
+            }
+        }
         
         function showAlert(message, type) {
             const alert = document.getElementById('alert');
@@ -329,7 +406,7 @@
             const btn = document.getElementById('connect-btn');
             
             if (!isConnected) {
-                const response = await fetch('/api/connect', { method: 'POST' });
+                const response = await apiFetch('/api/connect', { method: 'POST' });
                 const data = await response.json();
                 
                 if (data.success) {
@@ -342,7 +419,7 @@
                     showAlert(data.message, 'error');
                 }
             } else {
-                await fetch('/api/disconnect', { method: 'POST' });
+                await apiFetch('/api/disconnect', { method: 'POST' });
                 isConnected = false;
                 btn.textContent = 'Connect SDR';
                 document.getElementById('connection-status').innerHTML = '<span class="disconnected">Disconnected</span>';
@@ -394,7 +471,7 @@
         
         async function setFrequency() {
             const freq = parseFloat(document.getElementById('frequency').value);
-            const response = await fetch('/api/frequency', {
+            const response = await apiFetch('/api/frequency', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ frequency: freq })
@@ -405,7 +482,7 @@
         
         async function setGain() {
             const gain = document.getElementById('gain').value;
-            const response = await fetch('/api/gain', {
+            const response = await apiFetch('/api/gain', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ gain: gain === 'auto' ? 'auto' : parseFloat(gain) })
@@ -415,7 +492,7 @@
         }
         
         async function tunePreset(preset) {
-            const response = await fetch('/api/command', {
+            const response = await apiFetch('/api/command', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ command: preset.replace('_', ' ') })
@@ -426,7 +503,7 @@
         
         async function startRecording() {
             const duration = parseInt(document.getElementById('record-duration').value);
-            const response = await fetch('/api/record', {
+            const response = await apiFetch('/api/record', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ duration: duration })
@@ -445,7 +522,7 @@
             
             showAlert('Scanning frequencies...', 'success');
             
-            const response = await fetch('/api/scan', {
+            const response = await apiFetch('/api/scan', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ start: start, end: end })
@@ -466,7 +543,7 @@
             const command = document.getElementById('command-input').value;
             if (!command) return;
             
-            const response = await fetch('/api/command', {
+            const response = await apiFetch('/api/command', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ command: command })
@@ -500,7 +577,7 @@
 
             if (!isAudioPlaying) {
                 // Start audio
-                const response = await fetch('/api/audio/start', { method: 'POST' });
+                const response = await apiFetch('/api/audio/start', { method: 'POST' });
                 const data = await response.json();
 
                 if (data.success) {
@@ -518,7 +595,7 @@
             } else {
                 // Stop audio
                 player.pause();
-                const response = await fetch('/api/audio/stop', { method: 'POST' });
+                const response = await apiFetch('/api/audio/stop', { method: 'POST' });
                 const data = await response.json();
 
                 isAudioPlaying = false;
@@ -537,6 +614,16 @@
             }
         });
         
+        fetch('/api/health').then(response => response.json()).then(health => {
+            if (health.auth_required) {
+                document.getElementById('token-panel').style.display = 'block';
+                const stored = getStoredToken();
+                if (stored) {
+                    document.getElementById('api-token').value = stored;
+                }
+            }
+        }).catch(() => {});
+
         // Check initial status
         fetch('/api/status').then(response => response.json()).then(status => {
             if (status.connected) {
